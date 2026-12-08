@@ -5,19 +5,23 @@ import { promisify } from 'util';
 import type { VideoMetadata } from '../types/index.js';
 
 import fs from 'fs/promises';
+import fsSync from 'fs';
 
 const execAsync = promisify(exec);
 
 /**
- * Resolve the path to the yt-dlp binary with fallbacks.
+ * Resolve the path to the yt-dlp binary with cross-platform fallbacks.
  */
 function resolveYtDlp(): string {
   if (process.env.YTDLP_PATH) return process.env.YTDLP_PATH;
-  
-  // Windows Python Scripts fallback
-  const userProfile = process.env.USERPROFILE || '';
-  const pythonYtDlp = path.join(userProfile, 'AppData', 'Local', 'Programs', 'Python', 'Python313', 'Scripts', 'yt-dlp.exe');
-  return pythonYtDlp;
+
+  if (process.platform === 'win32') {
+    const userProfile = process.env.USERPROFILE || '';
+    const pythonYtDlp = path.join(userProfile, 'AppData', 'Local', 'Programs', 'Python', 'Python313', 'Scripts', 'yt-dlp.exe');
+    if (fsSync.existsSync(pythonYtDlp)) return pythonYtDlp;
+  }
+
+  return 'yt-dlp';
 }
 
 const YTDLP = resolveYtDlp();

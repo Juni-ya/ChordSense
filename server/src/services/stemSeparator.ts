@@ -54,8 +54,10 @@ export async function separateStems(audioPath: string, videoId: string): Promise
     ? `${ffmpegDir}${path.delimiter}${process.env.PATH || ''}`
     : process.env.PATH;
 
+  const pythonBin = process.env.PYTHON_PATH || (process.platform === 'win32' ? 'python' : 'python3');
+
   return new Promise((resolve, reject) => {
-    const proc = spawn('python', [resolvedScript, audioPath, stemsBaseDir], {
+    const proc = spawn(pythonBin, [resolvedScript, audioPath, stemsBaseDir], {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,

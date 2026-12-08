@@ -1,13 +1,13 @@
 services:
   - type: web
     name: chordsense-api
-    runtime: node
-    plan: free
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
     region: oregon
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: 3001
