@@ -113,7 +113,6 @@ export async function getVideoMetadata(videoId: string): Promise<VideoMetadata> 
   return {
     videoId,
     title: 'Unknown Title',
-      duration: 0,
-    };
-  }
+    duration: 0,
+  };
 }
