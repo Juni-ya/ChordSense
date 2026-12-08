@@ -27,6 +27,20 @@ function resolveYtDlp(): string {
 const YTDLP = resolveYtDlp();
 
 /**
+ * If YTDLP_COOKIES_BASE64 is set (e.g. on cloud hosts like Render where YouTube
+ * blocks datacenter IPs), decode it to a temp file and return --cookies args.
+ */
+async function resolveCookiesArgs(): Promise<string[]> {
+  const b64 = process.env.YTDLP_COOKIES_BASE64;
+  if (!b64) return [];
+  const cookiesPath = path.join(os.tmpdir(), 'yt-cookies.txt');
+  if (!fsSync.existsSync(cookiesPath)) {
+    await fs.writeFile(cookiesPath, Buffer.from(b64, 'base64').toString('utf8'), 'utf8');
+  }
+  return ['--cookies', `"${cookiesPath}"`];
+}
+
+/**
  * Extract audio from a YouTube video and save directly as M4A/WebM/MP3.
  * Uses native stream download to avoid requiring an external ffmpeg installation.
  * Returns the path to the downloaded audio file.
@@ -36,12 +50,14 @@ export async function extractAudio(videoId: string): Promise<string> {
   await fs.mkdir(outputDir, { recursive: true });
 
   const outputTemplate = path.join(outputDir, `${videoId}.%(ext)s`);
+  const cookiesArgs = await resolveCookiesArgs();
   const clientStrategies = ['android,web', 'tv,ios', ''];
   let lastError: unknown;
 
   for (const clientArg of clientStrategies) {
     const args = [
       `"${YTDLP}"`,
+      ...cookiesArgs,
       ...(clientArg ? ['--extractor-args', `"youtube:player_client=${clientArg}"`] : []),
       '-f', '"ba[ext=m4a]/ba/b"',
       '--no-playlist',
@@ -83,10 +99,12 @@ export async function extractAudio(videoId: string): Promise<string> {
  * Get metadata for a YouTube video using yt-dlp.
  */
 export async function getVideoMetadata(videoId: string): Promise<VideoMetadata> {
+  const cookiesArgs = await resolveCookiesArgs();
   const clientStrategies = ['android,web', 'tv,ios', ''];
   for (const clientArg of clientStrategies) {
     const command = [
       `"${YTDLP}"`,
+      ...cookiesArgs,
       ...(clientArg ? ['--extractor-args', `"youtube:player_client=${clientArg}"`] : []),
       '--dump-json',
       '--no-download',
