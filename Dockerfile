@@ -18,11 +18,10 @@ RUN python3 -m venv /opt/venv \
 ENV PATH="/opt/venv/bin:$PATH"
 ENV YTDLP_PATH="/opt/venv/bin/yt-dlp"
 ENV PYTHON_PATH="/opt/venv/bin/python3"
-ENV NODE_ENV=production
 
 WORKDIR /app
 
-# Install Node dependencies & build TypeScript from server/
+# Install Node dependencies (including devDependencies for tsc) & build TypeScript
 COPY server/package*.json ./
 RUN npm ci
 
@@ -32,6 +31,8 @@ COPY server/models ./models
 COPY server/scripts ./scripts
 
 RUN npm run build && npm prune --omit=dev
+
+ENV NODE_ENV=production
 
 EXPOSE 3001
 
