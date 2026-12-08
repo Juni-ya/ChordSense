@@ -32,6 +32,9 @@ Paste a YouTube link or upload an audio file, and ChordSense isolates the rhythm
 * **Not Recommended for Electronic Music:**
   It is **not recommended** to input electronic music (EDM, synthwave, techno), heavily modulated synthesizer pads, detuned 808 sub-bass glides, or ambient soundscapes. Synthetic modulation, heavy sidechain pumping, and non-harmonic frequency sweeps will confuse the chord detection pipeline.
 
+* **Live Server Deployment Limitation (YouTube Restrictions):**
+  Due to YouTube's anti-bot and datacenter IP restrictions, `yt-dlp` cannot reliably extract audio from YouTube URLs on live cloud servers (e.g., Render, Railway, AWS). For YouTube URL analysis, ChordSense is intended to be run **locally** on your own machine. (The **Audio File** upload mode runs 100% in-browser and works on static deployments.)
+
 ---
 
 ## 📐 Architecture & Whiteboard Explanation
