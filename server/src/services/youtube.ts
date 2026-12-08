@@ -36,73 +36,83 @@ export async function extractAudio(videoId: string): Promise<string> {
   await fs.mkdir(outputDir, { recursive: true });
 
   const outputTemplate = path.join(outputDir, `${videoId}.%(ext)s`);
+  const clientStrategies = ['android,web', 'tv,ios', ''];
+  let lastError: unknown;
 
-  // Download best audio directly without requiring ffmpeg transcoding:
-  // -f "ba[ext=m4a]/ba/b" prioritizes native AAC (.m4a)
-  // --extractor-args "youtube:player_client=android,web" reliably bypasses YouTube 403 Forbidden errors
-  const command = [
-    `"${YTDLP}"`,
-    '--extractor-args', '"youtube:player_client=android,web"',
-    '-f', '"ba[ext=m4a]/ba/b"',
-    '--no-playlist',
-    '--no-warnings',
-    '-o', `"${outputTemplate}"`,
-    `"https://www.youtube.com/watch?v=${videoId}"`,
-  ].join(' ');
+  for (const clientArg of clientStrategies) {
+    const args = [
+      `"${YTDLP}"`,
+      ...(clientArg ? ['--extractor-args', `"youtube:player_client=${clientArg}"`] : []),
+      '-f', '"ba[ext=m4a]/ba/b"',
+      '--no-playlist',
+      '--no-warnings',
+      '-o', `"${outputTemplate}"`,
+      `"https://www.youtube.com/watch?v=${videoId}"`,
+    ];
+    const command = args.join(' ');
 
-  try {
-    console.log(`[youtube] Downloading audio for ${videoId}...`);
-    const { stdout, stderr } = await execAsync(command, { timeout: 120_000 });
-    if (stderr && !stderr.includes('WARNING')) {
-      console.warn(`[youtube] yt-dlp stderr: ${stderr}`);
+    try {
+      console.log(`[youtube] Downloading audio for ${videoId} (client: ${clientArg || 'default'})...`);
+      const { stderr } = await execAsync(command, { timeout: 120_000 });
+      if (stderr && !stderr.includes('WARNING')) {
+        console.warn(`[youtube] yt-dlp stderr: ${stderr}`);
+      }
+
+      // Locate the actual downloaded file (could be .m4a, .webm, or .mp3)
+      const files = await fs.readdir(outputDir);
+      const downloaded = files.find((f) => f.startsWith(videoId));
+      if (!downloaded) {
+        throw new Error(`Audio file for ${videoId} not found in output directory`);
+      }
+
+      const finalPath = path.join(outputDir, downloaded);
+      console.log(`[youtube] Audio saved to ${finalPath}`);
+      return finalPath;
+    } catch (error) {
+      lastError = error;
+      console.warn(`[youtube] Client strategy "${clientArg || 'default'}" failed, trying next...`);
     }
-
-    // Locate the actual downloaded file (could be .m4a, .webm, or .mp3)
-    const files = await fs.readdir(outputDir);
-    const downloaded = files.find((f) => f.startsWith(videoId));
-    if (!downloaded) {
-      throw new Error(`Audio file for ${videoId} not found in output directory`);
-    }
-
-    const finalPath = path.join(outputDir, downloaded);
-    console.log(`[youtube] Audio saved to ${finalPath}`);
-    return finalPath;
-  } catch (error) {
-    throw new Error(
-      `Failed to extract audio: ${error instanceof Error ? error.message : 'Unknown error'}.`
-    );
   }
+
+  throw new Error(
+    `Failed to extract audio: ${lastError instanceof Error ? lastError.message : 'Unknown error'}.`
+  );
 }
 
 /**
  * Get metadata for a YouTube video using yt-dlp.
  */
 export async function getVideoMetadata(videoId: string): Promise<VideoMetadata> {
-  const command = [
-    `"${YTDLP}"`,
-    '--extractor-args', '"youtube:player_client=android,web"',
-    '--dump-json',
-    '--no-download',
-    '--no-playlist',
-    `"https://www.youtube.com/watch?v=${videoId}"`,
-  ].join(' ');
+  const clientStrategies = ['android,web', 'tv,ios', ''];
+  for (const clientArg of clientStrategies) {
+    const command = [
+      `"${YTDLP}"`,
+      ...(clientArg ? ['--extractor-args', `"youtube:player_client=${clientArg}"`] : []),
+      '--dump-json',
+      '--no-download',
+      '--no-playlist',
+      `"https://www.youtube.com/watch?v=${videoId}"`,
+    ].join(' ');
 
-  try {
-    const { stdout } = await execAsync(command, { timeout: 30_000 });
-    const info = JSON.parse(stdout);
+    try {
+      const { stdout } = await execAsync(command, { timeout: 30_000 });
+      const info = JSON.parse(stdout);
 
-    return {
-      videoId,
-      title: info.title || 'Unknown Title',
-      artist: info.artist || info.uploader || undefined,
-      duration: info.duration || 0,
-    };
-  } catch (error) {
-    console.warn(`[youtube] Could not fetch metadata: ${error}`);
-    // Return minimal fallback metadata
-    return {
-      videoId,
-      title: 'Unknown Title',
+      return {
+        videoId,
+        title: info.title || 'Unknown Title',
+        artist: info.artist || info.uploader || undefined,
+        duration: info.duration || 0,
+      };
+    } catch {
+      // Try next strategy
+    }
+  }
+
+  console.warn(`[youtube] Could not fetch metadata for ${videoId} with any client strategy`);
+  return {
+    videoId,
+    title: 'Unknown Title',
       duration: 0,
     };
   }
